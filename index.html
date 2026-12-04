@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Synth Search</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    :root {
+      --bg-color: #ffffff;
+      --surface-solid: #000000;
+      --surface-glass: rgba(18, 18, 22, 0.72);
+      --text-on-dark: #ffffff;
+      --text-on-light: #000000;
+      --glass-border: rgba(255, 255, 255, 0.24);
+      --glass-blur: blur(18px) saturate(150%);
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-color);
+      color: var(--text-on-light);
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      transition: background-color 0.25s ease;
+    }
+
+    /* Ambient backdrop layer shown when Frosted Glass is enabled */
+    .glass-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 0;
+      transition: opacity 0.35s ease;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(0, 0, 0, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 28%, rgba(60, 60, 75, 0.18) 0%, transparent 48%),
+        radial-gradient(circle at 50% 82%, rgba(0, 0, 0, 0.22) 0%, transparent 52%),
+        linear-gradient(135deg, #f5f5f7 0%, #e4e5ea 50%, #f0f0f3 100%);
+    }
+
+    body.frosted-glass .glass-backdrop {
+      opacity: 1;
+    }
+
+    .settings-trigger-btn {
+      position: fixed;
+      top: 24px;
+      right: 28px;
+      width: 44px;
+      height: 44px;
+      background-color: var(--surface-solid);
+      color: var(--text-on-dark);
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.25s ease, border-color 0.25s ease;
+      z-index: 100;
+    }
+
+    body.frosted-glass .settings-trigger-btn {
+      background-color: var(--surface-glass);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-color: var(--glass-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .settings-trigger-btn:hover {
+      opacity: 0.88;
+      transform: translateY(-1px);
+    }
+
+    .settings-trigger-btn:active {
+      transform: translateY(0);
+    }
+
+    .settings-popover {
+      position: fixed;
+      top: 76px;
+      right: 28px;
+      width: 300px;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+      background-color: var(--surface-solid);
+      color: var(--text-on-dark);
+      border: 1px solid transparent;
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 101;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    body.frosted-glass .settings-popover {
+      background-color: var(--surface-glass);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-color: var(--glass-border);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    }
+
+    .settings-popover.open {
+      display: flex;
+    }
+
+    .settings-popover-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      padding-bottom: 8px;
+    }
+
+    .settings-close-btn {
+      background: none;
+      border: none;
+      color: var(--text-on-dark);
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .settings-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .settings-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .settings-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    .settings-reset-btn {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .settings-reset-btn:hover {
+      color: #ffffff;
+    }
+
+    .settings-select,
+    .settings-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      background-color: rgba(255, 255, 255, 0.12);
+      color: var(--text-on-dark);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .settings-select {
+      cursor: pointer;
+    }
+
+    .settings-select option {
+      background-color: #111111;
+      color: #ffffff;
+    }
+
+    .settings-input::placeholder {
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .settings-select:focus,
+    .settings-input:focus {
+      border-color: #ffffff;
+    }
+
+    .shortcut-add-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .shortcut-add-btn {
+      height: 34px;
+      background-color: #ffffff;
+      color: #000000;
+      border: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .shortcut-add-btn:hover {
+      opacity: 0.88;
+    }
+
+    .shortcut-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .shortcut-manage-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background-color: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.82rem;
+    }
+
+    .shortcut-manage-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .shortcut-manage-title {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shortcut-manage-url {
+      font-size: 0.72rem;
+      opacity: 0.7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shortcut-remove-btn {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      flex-shrink: 0;
+    }
+
+    .shortcut-remove-btn:hover {
+      color: #ffffff;
+    }
+
+    .settings-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      cursor: pointer;
+      gap: 10px;
+    }
+
+    .settings-option input[type="checkbox"] {
+      accent-color: #ffffff;
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    .search-stage {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .brand-logo {
+      width: clamp(14rem, 34vw, 22rem);
+      height: auto;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+    }
+
+    .search-form {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 58px;
+      padding: 0 22px;
+      background-color: var(--surface-solid);
+      color: var(--text-on-dark);
+      border: 1px solid transparent;
+      outline: none;
+      font-size: 1.15rem;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      caret-color: var(--text-on-dark);
+      transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.2s ease;
+    }
+
+    body.frosted-glass .search-input {
+      background-color: var(--surface-glass);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-color: var(--glass-border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .search-input::placeholder {
+      color: var(--text-on-dark);
+      opacity: 0.92;
+    }
+
+    .search-input:focus {
+      box-shadow: 0 0 0 2px #000000, 0 0 0 4px rgba(0, 0, 0, 0.2);
+    }
+
+    body.frosted-glass .search-input:focus {
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), 0 0 0 3px rgba(0, 0, 0, 0.14);
+    }
+
+    /* Shortcuts Grid */
+    .shortcuts-bar {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .shortcuts-bar:empty {
+      display: none;
+    }
+
+    .shortcut-tile {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background-color: var(--surface-solid);
+      color: var(--text-on-dark);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    body.frosted-glass .shortcut-tile {
+      background-color: var(--surface-glass);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-color: var(--glass-border);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    .shortcut-tile:hover {
+      opacity: 0.9;
+      transform: translateY(-2px);
+    }
+
+    .shortcut-tile:active {
+      transform: translateY(0);
+    }
+
+    .shortcut-tile i {
+      font-size: 0.85rem;
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <div class="glass-backdrop" aria-hidden="true"></div>
+
+  <button
+    type="button"
+    class="settings-trigger-btn"
+    id="settings-trigger-btn"
+    title="Settings"
+    aria-label="Settings"
+    aria-expanded="false"
+    aria-controls="settings-popover"
+  >
+    <i class="fas fa-gear" aria-hidden="true"></i>
+  </button>
+
+  <aside class="settings-popover" id="settings-popover" aria-label="Search Settings">
+    <div class="settings-popover-header">
+      <span>Settings</span>
+      <button type="button" class="settings-close-btn" id="settings-close-btn" aria-label="Close Settings">✕</button>
+    </div>
+
+    <div class="settings-field">
+      <label for="select-search-engine" class="settings-label">Search Engine</label>
+      <select id="select-search-engine" class="settings-select">
+        <option value="google">Google</option>
+        <option value="duckduckgo">DuckDuckGo</option>
+        <option value="bing">Bing</option>
+        <option value="brave">Brave Search</option>
+        <option value="yahoo">Yahoo</option>
+        <option value="startpage">Startpage</option>
+      </select>
+    </div>
+
+    <label class="settings-option">
+      <span>Frosted glass</span>
+      <input type="checkbox" id="chk-frosted-glass">
+    </label>
+
+    <label class="settings-option">
+      <span>Open results in new tab</span>
+      <input type="checkbox" id="chk-new-tab">
+    </label>
+
+    <div class="settings-field">
+      <div class="settings-label-row">
+        <span class="settings-label">Shortcuts</span>
+        <button type="button" class="settings-reset-btn" id="reset-shortcuts-btn">Reset Defaults</button>
+      </div>
+
+      <form class="shortcut-add-form" id="shortcut-add-form">
+        <input
+          type="text"
+          class="settings-input"
+          id="shortcut-name-input"
+          placeholder="Shortcut name (e.g. Synth)"
+          aria-label="Shortcut name"
+          required
+        >
+        <input
+          type="text"
+          class="settings-input"
+          id="shortcut-url-input"
+          placeholder="URL (e.g. https://synth.synth-here.workers.dev/)"
+          aria-label="Shortcut URL"
+          required
+        >
+        <button type="submit" class="shortcut-add-btn">Add Shortcut</button>
+      </form>
+
+      <div class="shortcut-manage-list" id="shortcut-manage-list"></div>
+    </div>
+  </aside>
+
+  <main class="search-stage" aria-label="Synth Search">
+    <img src="search.png" alt="Synth Search" class="brand-logo">
+
+    <form class="search-form" id="synth-search-form" role="search">
+      <input
+        type="text"
+        class="search-input"
+        id="synth-search-input"
+        placeholder="Search with Google"
+        aria-label="Search with Google"
+        autocomplete="off"
+        autofocus
+      >
+    </form>
+
+    <nav class="shortcuts-bar" id="shortcuts-bar" aria-label="Quick Shortcuts"></nav>
+  </main>
+
+  <script>
+    const SEARCH_ENGINES = {
+      google: {
+        name: 'Google',
+        url: (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`
+      },
+      duckduckgo: {
+        name: 'DuckDuckGo',
+        url: (q) => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`
+      },
+      bing: {
+        name: 'Bing',
+        url: (q) => `https://www.bing.com/search?q=${encodeURIComponent(q)}`
+      },
+      brave: {
+        name: 'Brave Search',
+        url: (q) => `https://search.brave.com/search?q=${encodeURIComponent(q)}`
+      },
+      yahoo: {
+        name: 'Yahoo',
+        url: (q) => `https://search.yahoo.com/search?p=${encodeURIComponent(q)}`
+      },
+      startpage: {
+        name: 'Startpage',
+        url: (q) => `https://www.startpage.com/sp/search?query=${encodeURIComponent(q)}`
+      }
+    };
+
+    const DEFAULT_SHORTCUTS = [
+      { title: 'Synth', url: 'https://synth.synth-here.workers.dev/' },
+      { title: 'Synth Arcade', url: 'https://synth-arcade.synth-here.workers.dev/' },
+      { title: 'Synth Desktop', url: 'https://synth-desktop.synth-here.workers.dev/' }
+    ];
+
+    const STORAGE_NEW_TAB = 'synth_search_new_tab';
+    const STORAGE_ENGINE = 'synth_search_engine';
+    const STORAGE_FROSTED_GLASS = 'synth_search_frosted_glass';
+    const STORAGE_SHORTCUTS = 'synth_search_shortcuts';
+
+    const form = document.getElementById('synth-search-form');
+    const input = document.getElementById('synth-search-input');
+    const settingsBtn = document.getElementById('settings-trigger-btn');
+    const settingsPopover = document.getElementById('settings-popover');
+    const settingsCloseBtn = document.getElementById('settings-close-btn');
+    const selectEngine = document.getElementById('select-search-engine');
+    const chkFrostedGlass = document.getElementById('chk-frosted-glass');
+    const chkNewTab = document.getElementById('chk-new-tab');
+    const shortcutsBar = document.getElementById('shortcuts-bar');
+    const shortcutAddForm = document.getElementById('shortcut-add-form');
+    const shortcutNameInput = document.getElementById('shortcut-name-input');
+    const shortcutUrlInput = document.getElementById('shortcut-url-input');
+    const shortcutManageList = document.getElementById('shortcut-manage-list');
+    const resetShortcutsBtn = document.getElementById('reset-shortcuts-btn');
+
+    let shortcuts = loadShortcuts();
+
+    function normalizeUrl(rawUrl) {
+      const trimmed = rawUrl.trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return `https://${trimmed}`;
+    }
+
+    function loadShortcuts() {
+      try {
+        const saved = localStorage.getItem(STORAGE_SHORTCUTS);
+        if (saved === null) {
+          return DEFAULT_SHORTCUTS.map((item) => ({ ...item }));
+        }
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (item) => item && typeof item.title === 'string' && typeof item.url === 'string'
+          );
+        }
+      } catch (err) {
+        console.error('Failed to load shortcuts:', err);
+      }
+      return DEFAULT_SHORTCUTS.map((item) => ({ ...item }));
+    }
+
+    function saveShortcuts() {
+      localStorage.setItem(STORAGE_SHORTCUTS, JSON.stringify(shortcuts));
+    }
+
+    function syncShortcutLinkTargets() {
+      const openInNewTab = chkNewTab.checked;
+      shortcutsBar.querySelectorAll('a.shortcut-tile').forEach((anchor) => {
+        if (openInNewTab) {
+          anchor.setAttribute('target', '_blank');
+          anchor.setAttribute('rel', 'noopener noreferrer');
+        } else {
+          anchor.removeAttribute('target');
+          anchor.removeAttribute('rel');
+        }
+      });
+    }
+
+    function renderShortcuts() {
+      shortcutsBar.innerHTML = '';
+      shortcutManageList.innerHTML = '';
+
+      shortcuts.forEach((item, index) => {
+        // Render quick-access tile on main page
+        const tile = document.createElement('a');
+        tile.className = 'shortcut-tile';
+        tile.href = item.url;
+        tile.title = `${item.title} — ${item.url}`;
+
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-arrow-up-right-from-square';
+        icon.setAttribute('aria-hidden', 'true');
+
+        const label = document.createElement('span');
+        label.textContent = item.title;
+
+        tile.append(icon, label);
+        shortcutsBar.appendChild(tile);
+
+        // Render management row inside settings popover
+        const row = document.createElement('div');
+        row.className = 'shortcut-manage-item';
+
+        const meta = document.createElement('div');
+        meta.className = 'shortcut-manage-meta';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'shortcut-manage-title';
+        titleEl.textContent = item.title;
+
+        const urlEl = document.createElement('span');
+        urlEl.className = 'shortcut-manage-url';
+        urlEl.textContent = item.url;
+
+        meta.append(titleEl, urlEl);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'shortcut-remove-btn';
+        removeBtn.setAttribute('aria-label', `Remove ${item.title}`);
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', () => {
+          shortcuts.splice(index, 1);
+          saveShortcuts();
+          renderShortcuts();
+        });
+
+        row.append(meta, removeBtn);
+        shortcutManageList.appendChild(row);
+      });
+
+      syncShortcutLinkTargets();
+    }
+
+    function applySearchEngine(engineKey) {
+      const validKey = SEARCH_ENGINES[engineKey] ? engineKey : 'google';
+      selectEngine.value = validKey;
+      const labelText = `Search with ${SEARCH_ENGINES[validKey].name}`;
+      input.placeholder = labelText;
+      input.setAttribute('aria-label', labelText);
+      localStorage.setItem(STORAGE_ENGINE, validKey);
+    }
+
+    function applyFrostedGlass(enabled) {
+      document.body.classList.toggle('frosted-glass', enabled);
+      chkFrostedGlass.checked = enabled;
+      localStorage.setItem(STORAGE_FROSTED_GLASS, String(enabled));
+    }
+
+    // Initialize saved preferences
+    applySearchEngine(localStorage.getItem(STORAGE_ENGINE) || 'google');
+    applyFrostedGlass(localStorage.getItem(STORAGE_FROSTED_GLASS) === 'true');
+    chkNewTab.checked = localStorage.getItem(STORAGE_NEW_TAB) === 'true';
+    renderShortcuts();
+
+    selectEngine.addEventListener('change', () => {
+      applySearchEngine(selectEngine.value);
+    });
+
+    chkFrostedGlass.addEventListener('change', () => {
+      applyFrostedGlass(chkFrostedGlass.checked);
+    });
+
+    chkNewTab.addEventListener('change', () => {
+      localStorage.setItem(STORAGE_NEW_TAB, String(chkNewTab.checked));
+      syncShortcutLinkTargets();
+    });
+
+    shortcutAddForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const title = shortcutNameInput.value.trim();
+      const normalizedUrl = normalizeUrl(shortcutUrlInput.value);
+      if (!title || !normalizedUrl) return;
+
+      shortcuts.push({ title, url: normalizedUrl });
+      saveShortcuts();
+      renderShortcuts();
+
+      shortcutNameInput.value = '';
+      shortcutUrlInput.value = '';
+      shortcutNameInput.focus();
+    });
+
+    resetShortcutsBtn.addEventListener('click', () => {
+      shortcuts = DEFAULT_SHORTCUTS.map((item) => ({ ...item }));
+      saveShortcuts();
+      renderShortcuts();
+    });
+
+    function toggleSettings(forceState) {
+      const nextOpen = typeof forceState === 'boolean'
+        ? forceState
+        : !settingsPopover.classList.contains('open');
+      settingsPopover.classList.toggle('open', nextOpen);
+      settingsBtn.setAttribute('aria-expanded', String(nextOpen));
+    }
+
+    settingsBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleSettings();
+    });
+
+    settingsCloseBtn.addEventListener('click', () => toggleSettings(false));
+
+    document.addEventListener('click', (event) => {
+      if (!settingsPopover.contains(event.target) && !settingsBtn.contains(event.target)) {
+        toggleSettings(false);
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') toggleSettings(false);
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const raw = input.value.trim();
+      if (!raw) {
+        input.focus();
+        return;
+      }
+
+      const looksLikeUrl =
+        /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}([/?#:]|$)/i.test(raw) && !/\s/.test(raw);
+
+      const selectedEngine = SEARCH_ENGINES[selectEngine.value] || SEARCH_ENGINES.google;
+      const destination = looksLikeUrl
+        ? normalizeUrl(raw)
+        : selectedEngine.url(raw);
+
+      if (chkNewTab.checked) {
+        window.open(destination, '_blank', 'noopener,noreferrer');
+      } else {
+        window.location.href = destination;
+      }
+    });
+  </script>
+</body>
+</html>
